@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (QApplication, QColorDialog, QComboBox, QFrame, QG
 
 from . import govee
 from .govee import ErrorNube, Luz
+from .sincro import DISPOSICIONES, Sincro
 
 AQUI = Path(__file__).parent
 
@@ -92,6 +93,7 @@ INTERRUPTORES = [("dreamViewToggle", "DreamView",
                  ("rightLightToggle", "Derecha", "Enciende o apaga solo la barra derecha"),
                  ("gradientToggle", "Degradado", "Funde los colores entre segmentos")]
 
+SEGMENTOS = 20          # colores por luz en la sincronización (las dos barras juntas)
 PAUSA_TRAS_TOCAR = 2.5   # s sin hacer caso al estado leído después de mandar algo
 
 
@@ -272,6 +274,36 @@ class TarjetaLuz(QFrame):
         g.addLayout(self.extras, 5, 1, 1, 2)
         self.extras.addStretch(1)
 
+        # sincronizar con la pantalla (LAN, modo razer)
+        g.addWidget(etiqueta("Pantalla"), 6, 0)
+        fila = QHBoxLayout()
+        fila.setSpacing(8)
+        self.b_sincro = QPushButton("Sincronizar")
+        self.b_sincro.setCheckable(True)
+        self.b_sincro.setCursor(Qt.PointingHandCursor)
+        self.b_sincro.setToolTip("Los colores de los bordes de la pantalla, en tiempo real.\n"
+                                 "La primera vez KDE pregunta qué pantalla compartir.")
+        self.b_sincro.clicked.connect(self.al_sincro)
+        self.disposicion = QComboBox()
+        self.disposicion.setCursor(Qt.PointingHandCursor)
+        for clave, texto in DISPOSICIONES:
+            self.disposicion.addItem(texto, clave)
+        self.disposicion.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.disposicion.setMinimumContentsLength(12)
+        guardada = self.v.ajustes.value(f"disposicion/{luz.device}", "laterales")
+        self.disposicion.setCurrentIndex(max(0, self.disposicion.findData(guardada)))
+        self.b_invertir = QPushButton("Invertir")
+        self.b_invertir.setCheckable(True)
+        self.b_invertir.setCursor(Qt.PointingHandCursor)
+        self.b_invertir.setToolTip("Da la vuelta al orden de los colores en cada barra")
+        self.b_invertir.setChecked(self.v.ajustes.value(f"invertir/{luz.device}", False, bool))
+        self.disposicion.currentIndexChanged.connect(self.al_ajuste_sincro)
+        self.b_invertir.toggled.connect(self.al_ajuste_sincro)
+        fila.addWidget(self.b_sincro)
+        fila.addWidget(self.disposicion, 1)
+        fila.addWidget(self.b_invertir)
+        g.addLayout(fila, 6, 1, 1, 2)
+
         self.t_brillo = QTimer(self, singleShot=True, interval=120)
         self.t_brillo.timeout.connect(lambda: self.al_brillo(self.brillo.value(), True))
         self.t_kelvin = QTimer(self, singleShot=True, interval=150)
@@ -307,6 +339,7 @@ class TarjetaLuz(QFrame):
             self.conexion.setText("Sin conexión")
             self.conexion.setStyleSheet(f"color: {ROJO};")
         self.poner_interruptores()
+        self.b_sincro.setEnabled(bool(self.v.sincro) and l.en_lan)
         if time.time() - self.tocada < PAUSA_TRAS_TOCAR:
             return
         for w in (self.power, self.brillo, self.kelvin):
@@ -368,6 +401,7 @@ class TarjetaLuz(QFrame):
 
     def poner(self, valor) -> None:
         """Un color (r, g, b) o un blanco en kelvin."""
+        self.quitar_sincro()
         self._tocar()
         if not self.luz.encendida:
             self.power.setChecked(True)
@@ -420,9 +454,38 @@ class TarjetaLuz(QFrame):
         i = self.escenas.currentIndex()
         if 0 <= i < len(self.lista_escenas):
             nombre, valor = self.lista_escenas[i]
+            self.quitar_sincro()
             self._tocar()
             self.v.nube_hacer(self.luz, lambda n: n.escena(self.luz, valor),
                               f"Escena «{nombre}» en {self.luz.titulo()}")
+
+
+    # --- sincronizar con la pantalla ----------------------------------------------
+
+    def al_sincro(self, si: bool) -> None:
+        s = self.v.sincro
+        if not s:
+            return
+        if si:
+            self.b_sincro.setText("Sincronizando")
+            s.empezar(self.luz, self.disposicion.currentData(), SEGMENTOS,
+                      self.b_invertir.isChecked())
+        else:
+            self.b_sincro.setText("Sincronizar")
+            s.parar(self.luz)
+
+    def quitar_sincro(self) -> None:
+        """Un color o una escena a mano cortan la sincronización de esa luz."""
+        if self.b_sincro.isChecked():
+            self.b_sincro.setChecked(False)
+            self.al_sincro(False)
+
+    def al_ajuste_sincro(self, *_):
+        self.v.ajustes.setValue(f"disposicion/{self.luz.device}", self.disposicion.currentData())
+        self.v.ajustes.setValue(f"invertir/{self.luz.device}", self.b_invertir.isChecked())
+        if self.v.sincro:
+            self.v.sincro.ajustar(self.luz, modo=self.disposicion.currentData(),
+                                  invertir=self.b_invertir.isChecked())
 
 
 # --- Ventana ------------------------------------------------------------------
@@ -445,6 +508,9 @@ class MainWindow(QMainWindow):
         except OSError as e:   # el 4002 ocupado (¿otro programa de Govee?)
             self.lan = None
             self.error_lan = str(e)
+        self.sincro = Sincro(self.lan, self) if self.lan else None
+        if self.sincro:
+            self.sincro.cambio.connect(lambda t: t and self.aviso(t))
 
         root = QWidget()
         root.setStyleSheet(STYLE)  # va dentro de una escena: no hereda de la ventana
@@ -667,6 +733,8 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, ev) -> None:
         self.ajustes.setValue("geometria", self.saveGeometry())
+        if self.sincro:
+            self.sincro.parar_todo()   # que no se queden en modo razer
         if self.lan:
             self.lan.cerrar()
         self.hilos.shutdown(wait=False, cancel_futures=True)

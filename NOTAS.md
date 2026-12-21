@@ -45,9 +45,36 @@ DXGI casi seguro que no. Por eso el panel es propio.
 - La clave de Javier está en `~/.config/govee/api_key` (fuera del repo; el panel
   mira también `~/.config/govee-control/api_key`).
 
+## Modo «razer»: colores por segmentos en tiempo real
+
+No lo documenta Govee; formato sacado del controlador de Govee de OpenRGB
+(`Controllers/GoveeController/GoveeController.cpp`, GPL). Va en
+`{"msg":{"cmd":"razer","data":{"pt":"<base64>"}}}` al 4003. Al final de cada paquete,
+el XOR de todos los bytes anteriores.
+
+- Activar `BB 00 01 B1 01 0A` (`uwABsQEK`), desactivar `BB 00 01 B1 00 0B` (`uwABsQAL`).
+- Fotograma: `BB`, largo en 2 bytes (2 + 3N), `B0`, degradado (0/1), N, N × (R G B), XOR.
+- `{"cmd":"status"}` contesta `pt` = `BB 00 01 B2 <0|1> XOR`: si el modo está puesto.
+- **Probado en la H6047 el 2026-12-21**: con la luz apagada se activa (status pasa a
+  `B2 01`) pero no se ve nada: hay que encenderla. Encendida, con N = 20, el arcoíris
+  salió en las dos barras y un punto recorrió las 20 posiciones (lo vio Javier). Al
+  desactivar y mandar `colorwc` + `brightness` vuelve a como estaba.
+- Falta saber el orden exacto: qué posiciones caen en cada barra y si empiezan abajo.
+  Por eso el panel tiene «Laterales cruzados» e «Invertir».
+
+## Sincronizar con la pantalla
+
+- `QScreenCapture` de Qt 6.12: en Wayland (KDE) va por el portal y PipeWire. El
+  diálogo de KDE pide la pantalla al empezar.
+- Prueba del 2026-12-21 en la H6047: 1920 × 1080, 231 fotogramas en 25 s (9 por
+  segundo). La captura solo manda fotogramas cuando algo cambia en pantalla; con la
+  pantalla quieta se repite el último cada 0,5 s.
+- Miniatura de 64 × 36; bordes laterales (1/6 del ancho) de abajo arriba; un poco más
+  de saturación y suavizado 0,45 entre fotogramas.
+
 ## Pendiente
 
-- Sincronizar con la pantalla desde Linux: captura por PipeWire y colores por
-  segmentos por la LAN (el comando `razer`/`ptReal` no documentado; por estudiar).
+- Confirmar el orden de los segmentos en las barras (laterales, cruzado, invertir).
+- Que no pida la pantalla cada vez (token del portal; Qt no lo guarda).
 - Bandeja del sistema y autoarranque, como KA6-Control.
 - Color por segmentos en el panel.

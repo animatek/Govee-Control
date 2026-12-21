@@ -15,6 +15,8 @@ no tiene, por la **API en la nube** de Govee, con tu propia clave.
 - **Escenas** de la app de Govee (por la nube).
 - **DreamView**, cada barra por separado y el degradado, en los modelos que lo tienen
   (por la nube).
+- **Sincronizar con la pantalla**: los colores de los bordes, en tiempo real, por la
+  LAN (captura por PipeWire; en KDE pide qué pantalla compartir).
 - Si una luz no contesta por la LAN, la maneja por la nube.
 - Aspecto oscuro inspirado en un DAW; la ventana se escala entera.
 

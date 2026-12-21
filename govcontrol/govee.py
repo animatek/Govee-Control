@@ -8,6 +8,7 @@ Detalles y lo probado, en NOTAS.md.
 """
 from __future__ import annotations
 
+import base64
 import ipaddress
 import json
 import socket
@@ -177,6 +178,27 @@ class Lan:
     def temperatura(self, ip: str, kelvin: int) -> None:
         self._enviar((ip, PUERTO_ORDEN), "colorwc",
                      {"color": {"r": 0, "g": 0, "b": 0}, "colorTemInKelvin": kelvin})
+
+    # Modo «razer» (no documentado por Govee; formato de OpenRGB, probado en la H6047
+    # el 2026-12-21): colores por segmentos en tiempo real. Ver NOTAS.md.
+    @staticmethod
+    def _pt(datos: list[int]) -> str:
+        xor = 0
+        for b in datos:
+            xor ^= b
+        return base64.b64encode(bytes(datos + [xor])).decode()
+
+    def razer_activar(self, ip: str, si: bool) -> None:
+        self._enviar((ip, PUERTO_ORDEN), "razer",
+                     {"pt": self._pt([0xBB, 0x00, 0x01, 0xB1, 1 if si else 0])})
+
+    def razer(self, ip: str, colores: list[tuple[int, int, int]], degradado: bool = False) -> None:
+        n = min(len(colores), 255)
+        largo = 2 + 3 * n
+        datos = [0xBB, largo >> 8, largo & 0xFF, 0xB0, 1 if degradado else 0, n]
+        for r, g, b in colores[:n]:
+            datos += [r & 0xFF, g & 0xFF, b & 0xFF]
+        self._enviar((ip, PUERTO_ORDEN), "razer", {"pt": self._pt(datos)})
 
 
 # --- Nube -------------------------------------------------------------------

@@ -16,8 +16,10 @@ y H6046 («Luz Salón Tv»). Govee Desktop solo existe para Windows. Empezado el
 - **El multicast solo no encuentra las luces en esta red**: el `scan` se manda
   también IP por IP. No quitarlo.
 - Las respuestas llegan al UDP 4002: está abierto en ufw desde la red de casa.
-- Antes de usar un comando LAN nuevo (p. ej. el de segmentos para sincronizar con la
-  pantalla), se prueba en una luz y se apunta en `NOTAS.md` qué hace.
+- Antes de usar un comando LAN nuevo, se prueba en una luz y se apunta en `NOTAS.md`
+  qué hace. El modo «razer» (colores por segmentos) ya está probado.
+- **Al cerrar o al parar la sincronización, hay que desactivar el modo razer** y
+  devolver el color: si no, la luz se queda congelada en el último fotograma.
 
 ## Cómo se arranca
 
@@ -33,6 +35,8 @@ al bloque. Una sola instancia (`QLocalServer` «govee-control»). Caché de luce
 ## Estructura
 
 - `govcontrol/govee.py`: LAN (UDP: buscar, estado, órdenes) y nube (HTTPS).
+- `govcontrol/sincro.py`: sincronizar con la pantalla (`QScreenCapture`, PipeWire por
+  el portal) y mandar los colores por el modo «razer» de la LAN.
 - `govcontrol/ui.py`: la ventana, una tarjeta por luz, paleta del tema Animatek de
   Bitwig (la de KA6-Control). La red y la nube van en hilos y vuelven por `Puente`.
 - `NOTAS.md`: las luces, la API y lo probado.
