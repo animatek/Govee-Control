@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+# Instaladores y programas de otros (Govee Desktop): nunca entran en Git
+terceros/
+# Capturas de red: pueden llevar identificadores de las luces y la clave
+*.pcap
+*.pcapng
