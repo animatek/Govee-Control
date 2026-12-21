@@ -2,7 +2,9 @@
 
 Panel para Linux de las **luces Govee** de Javier: dos barras, H6047 («Estudio Javi»)
 y H6046 («Luz Salón Tv»). Govee Desktop solo existe para Windows. Empezado el
-2026-12-21 (la carpeta se llamaba `Goove`). Git local, **sin remote** por ahora.
+2026-12-21 (la carpeta se llamaba `Goove`). **Repo público:** `animatek/Govee-Control`
+(desde el 2026-12-21, GPL-3.0): nada de Govee (ni Govee Desktop ni capturas), nada que
+parezca oficial de Govee, y ni la clave, ni IPs ni identificadores de las luces.
 
 ## Lo que hay que saber antes de tocar nada
 
